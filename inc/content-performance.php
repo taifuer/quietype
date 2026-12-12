@@ -94,7 +94,29 @@ function quietype_optimize_content_images( $content ) {
 	}
 	$dimensions = (array) get_post_meta( get_queried_object_id(), '_quietype_image_dimensions', true );
 	$processor  = new WP_HTML_Tag_Processor( $content );
-	while ( $processor->next_tag( 'img' ) ) {
+	// Only scan the introduction. Core knows the image order, not how much
+	// text, code or other media the reader must pass before the first image.
+	$characters = 0;
+	$blocks     = 0;
+	$defer      = false;
+	while ( $defer ? $processor->next_tag( 'IMG' ) : $processor->next_token() ) {
+		if ( '#text' === $processor->get_token_type() ) {
+			$characters += mb_strlen( trim( $processor->get_modifiable_text() ) );
+			$defer       = $characters >= 240;
+			continue;
+		}
+		$tag = $processor->get_tag();
+		if ( 'IMG' !== $tag ) {
+			if ( $processor->is_tag_closer() && in_array( $tag, array( 'P', 'LI', 'H2', 'H3', 'H4' ), true ) ) {
+				++$blocks;
+			}
+			$defer = $blocks >= 4 || in_array( $tag, array( 'PRE', 'TABLE', 'VIDEO', 'IFRAME' ), true );
+			continue;
+		}
+		if ( $defer && null === $processor->get_attribute( 'loading' ) && null === $processor->get_attribute( 'fetchpriority' ) ) {
+			$processor->set_attribute( 'loading', 'lazy' );
+		}
+		$defer = true;
 		if ( ! $processor->get_attribute( 'decoding' ) ) {
 			$processor->set_attribute( 'decoding', 'async' );
 		}
@@ -106,9 +128,8 @@ function quietype_optimize_content_images( $content ) {
 	}
 	return $processor->get_updated_html();
 }
-// Core's wp_filter_content_tags runs at 12, after shortcodes at 11. Late
-// dimension injection prevents remote Markdown images from receiving loading
-// attributes. Keep Core's first-image heuristics and author overrides intact.
+// After shortcodes, before Core's wp_filter_content_tags at 12. Let Core
+// decide the priority of a genuine lead image and preserve author overrides.
 add_filter( 'the_content', 'quietype_optimize_content_images', 11 );
 
 /** Warn authors about generic or missing image descriptions before publishing. */

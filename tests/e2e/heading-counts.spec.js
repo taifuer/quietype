@@ -22,6 +22,34 @@ test('archive tag total stays next to its heading', async ({ page }) => {
   const count = page.locator('.archive-tags__heading > span');
   await expect(count).toHaveText(`${await page.locator('.archive-tags__list a').count()} 个标签`);
   await expectAdjacent(heading, count);
+  await expect(page.locator('.archive-tags__toggle')).toHaveCount(0);
+});
+
+test('a long tag index can be expanded on phones and remains complete on wider screens', async ({ page }) => {
+  test.skip(page.viewportSize().width > 720, 'Mobile tag index only.');
+  await page.route('**/archive/', async (route) => {
+    const response = await route.fetch();
+    const extra = Array.from({ length: 8 }, (_, i) => `<a href="#tag-${i}">测试 ${i}</a>`).join('');
+    const body = (await response.text()).replace('<div class="archive-tags__list">', (start) => start + extra);
+    await route.fulfill({ response, body });
+  });
+  await page.goto('/archive/');
+  const all = await page.locator('.archive-tags__list a').count();
+  const visible = page.locator('.archive-tags__list a:visible');
+  const toggle = page.locator('.archive-tags__toggle');
+  await expect(visible).toHaveCount(6);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(visible).toHaveCount(all);
+  await toggle.click();
+  await expect(visible).toHaveCount(6);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(toggle).toBeHidden();
+  await expect(visible).toHaveCount(all);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(visible).toHaveCount(6);
+  await page.emulateMedia({ media: 'print' });
+  await expect(visible).toHaveCount(all);
 });
 
 test('friend-link counts are adjacent, readable badges in every reading palette', async ({ page }) => {

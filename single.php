@@ -1,13 +1,14 @@
 <?php
 get_header();
 the_post();
-$stats    = quietype_reading_stats();
-$rendered = apply_filters( 'the_content', get_the_content() );
-$article  = quietype_prepare_article( $rendered );
+$stats      = quietype_reading_stats();
+$rendered   = apply_filters( 'the_content', get_the_content() );
+$article    = quietype_prepare_article( $rendered );
+$long_title = mb_strlen( wp_strip_all_tags( get_post()->post_title ) ) > 20;
 ?>
 <article <?php post_class( count( $article['items'] ) >= 2 ? array( 'article', 'article--with-toc' ) : 'article' ); ?>>
 	<header class="article-header content-width">
-		<h1><?php the_title(); ?></h1>
+		<h1<?php if ( $long_title ) : ?> class="article-title--long"<?php endif; ?>><?php the_title(); ?></h1>
 		<div class="article-terms"><?php echo wp_kses_post( quietype_post_terms( get_the_ID(), 8 ) ); ?></div>
 		<div class="article-meta">
 			<div class="article-meta__group article-meta__dates">

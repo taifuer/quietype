@@ -87,6 +87,24 @@ if (images.length) {
         lightbox.on('afterInit', () => {
           const pswp = lightbox.pswp;
           let touchStart = null;
+          // Adjacent slides are created after the opening animation. Queue an
+          // early arrow click instead of navigating to an uninitialized slide.
+          let pendingDirection = 0;
+          pswp.element?.addEventListener('click', (event) => {
+            if (!pswp.opener?.isOpening || !(event.target instanceof Element)) return;
+            const arrow = event.target.closest('.pswp__button--arrow');
+            if (!arrow || arrow.disabled) return;
+            pendingDirection = arrow.classList.contains('pswp__button--arrow--next') ? 1 : -1;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          }, true);
+          pswp.on('openingAnimationEnd', () => {
+            if (!pendingDirection) return;
+            requestAnimationFrame(() => {
+              if (pswp.isOpen) pswp.goTo(pswp.currIndex + pendingDirection);
+              pendingDirection = 0;
+            });
+          });
           const isControl = (target) => target instanceof Element && Boolean(target.closest('.pswp__button, .pswp__quietype-caption a'));
           pswp.scrollWrap?.addEventListener('pointerdown', (event) => {
             if (event.pointerType !== 'touch' || isControl(event.target)) return;

@@ -8,7 +8,7 @@
   const inlineToc = document.querySelector('.mobile-toc');
   const desktopLinks = [...document.querySelectorAll('.article-toc a')];
   const headings = desktopLinks.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))));
-  const compact = matchMedia('(max-width: 1380px)');
+  const compact = matchMedia('(max-width: 1279.98px)');
   let activeId = '';
   let scheduled = false;
   let recentJump;

@@ -145,11 +145,17 @@ test('desktop TOC truncates visually, exposes full labels and follows the active
 });
 
 test('compact reading TOC opens after scrolling, preserves position and navigates below the header', async ({ page }, testInfo) => {
-  if (testInfo.project.name === 'desktop-chromium') await page.setViewportSize({ width: 1280, height: 768 });
+  if (testInfo.project.name === 'desktop-chromium') await page.setViewportSize({ width: 1279, height: 768 });
   await openArticle(page);
   const button = page.getByRole('button', { name: '打开文章目录' });
   await expect(button).toBeHidden();
   await scrollToHeading(page, 20);
+  if (page.viewportSize().width <= 720) {
+    const tools = page.locator('.reading-tools');
+    await expect(tools).toHaveCSS('pointer-events', 'none');
+    await page.evaluate(() => window.scrollBy({ top: -32, behavior: 'instant' }));
+    await expect(tools).toHaveCSS('opacity', '1');
+  }
   await expect(button).toBeVisible();
   const before = await page.evaluate(() => scrollY);
   await button.click();

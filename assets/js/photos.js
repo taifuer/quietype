@@ -130,22 +130,32 @@
     image.src = source;
   };
 
-  if ('IntersectionObserver' in window) {
-    imageObserver = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        imageObserver.unobserve(entry.target);
-        revealImage(entry.target);
-      });
-    }, { rootMargin: '900px 0px' });
-  }
-
   const activateYear = (section) => {
     section.querySelectorAll('img[data-src]').forEach((image) => {
       if (imageObserver) imageObserver.observe(image);
       else revealImage(image);
     });
   };
+
+  if ('IntersectionObserver' in window) {
+    const mobile = matchMedia('(max-width: 720px)');
+    const observeImages = () => {
+      imageObserver?.disconnect();
+      imageObserver = new IntersectionObserver((entries, observer) => {
+        if (observer !== imageObserver) return;
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting || entry.target.closest('[hidden]')) return;
+          observer.unobserve(entry.target);
+          revealImage(entry.target);
+        });
+      }, { rootMargin: mobile.matches ? '300px 0px' : '900px 0px' });
+    };
+    observeImages();
+    mobile.addEventListener('change', () => {
+      observeImages();
+      yearSections.filter((section) => section.dataset.expanded === 'true').forEach(activateYear);
+    });
+  }
 
   const deactivateYear = (section) => {
     if (!imageObserver) return;

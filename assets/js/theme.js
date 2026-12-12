@@ -2,6 +2,7 @@
   'use strict';
 
   const root = document.documentElement;
+  const mobile = matchMedia('(max-width: 720px)');
   const nav = document.querySelector('.site-nav');
   const navToggle = document.querySelector('.nav-toggle');
   const navBackdrop = document.querySelector('.nav-backdrop');
@@ -73,6 +74,7 @@
 
   const setNav = (open) => {
     if (!nav || !navToggle) return;
+    nav.inert = mobile.matches && !open;
     nav.classList.toggle('open', open);
     root.classList.toggle('nav-open', open);
     document.body.classList.toggle('nav-open', open);
@@ -87,12 +89,15 @@
       nav.querySelectorAll('.submenu-open').forEach((item) => item.classList.remove('submenu-open'));
       nav.querySelectorAll('.submenu-toggle').forEach((button) => {
         button.setAttribute('aria-expanded', 'false');
+        button.setAttribute('aria-label', button.getAttribute('aria-label').replace(/^收起/, '展开'));
         button.querySelector('span').textContent = '＋';
       });
     }
   };
 
   if (navToggle && nav) {
+    setNav(false);
+    mobile.addEventListener('change', () => setNav(false));
     navToggle.addEventListener('click', (event) => {
       const open = !nav.classList.contains('open');
       setNav(open);
@@ -101,7 +106,9 @@
     navBackdrop?.addEventListener('click', () => setNav(false));
     nav.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setNav(false)));
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') setNav(false);
+      if (event.key !== 'Escape' || !nav.classList.contains('open')) return;
+      setNav(false);
+      navToggle.focus({ preventScroll: true });
     });
   }
 
@@ -183,11 +190,35 @@
   });
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
-    if (backgroundOptions) backgroundOptions.toggleAttribute('hidden', true);
-    if (search) search.toggleAttribute('hidden', true);
-    setExpanded(backgroundToggle, false);
-    setSearchExpanded(false);
+    if (backgroundOptions && !backgroundOptions.hidden) {
+      backgroundOptions.hidden = true;
+      setExpanded(backgroundToggle, false);
+      backgroundToggle?.focus({ preventScroll: true });
+    }
+    if (search && !search.hidden) {
+      search.hidden = true;
+      setSearchExpanded(false);
+      searchToggles.find((button) => button.getClientRects().length)?.focus({ preventScroll: true });
+    }
   });
+
+  const archiveTags = document.querySelector('.archive-tags');
+  const tagList = archiveTags?.querySelector('.archive-tags__list');
+  if (tagList && tagList.children.length > 6) {
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'collection-years-toggle archive-tags__toggle';
+    tagList.id = 'archive-tag-list';
+    toggle.setAttribute('aria-controls', tagList.id);
+    const showTags = (expanded) => {
+      archiveTags.classList.toggle('is-collapsed', !expanded);
+      setExpanded(toggle, expanded);
+      toggle.textContent = expanded ? '收起' : '展开全部';
+    };
+    toggle.addEventListener('click', () => showTags(archiveTags.classList.contains('is-collapsed')));
+    archiveTags.querySelector('.archive-tags__heading').append(toggle);
+    showTags(false);
+  }
 
   const languageNames = {
     bash: 'Shell', shell: 'Shell', sh: 'Shell', javascript: 'JavaScript', js: 'JavaScript',
@@ -321,13 +352,35 @@
   const progressBars = [...document.querySelectorAll('.site-reading-progress i')];
   const articleContent = document.querySelector('.article-content');
   const articleToc = document.querySelector('.article-toc');
+  const toolScrollThreshold = 24;
+  let scrollAnchor = window.scrollY;
+  const updateToolVisibility = (maxScroll) => {
+    if (!readingTools) return;
+    const y = Math.max(0, Math.min(window.scrollY, maxScroll));
+    const hidden = readingTools.classList.contains('is-reading-down');
+    if (!mobile.matches || y <= 96 || maxScroll - y <= 120 ||
+        readingTools.matches(':focus-within') || readingTools.querySelector('[aria-expanded="true"]')) {
+      scrollAnchor = y;
+      readingTools.classList.remove('is-reading-down');
+      return;
+    }
+    // Count from the last direction change, ignoring small finger movements.
+    scrollAnchor = hidden ? Math.max(scrollAnchor, y) : Math.min(scrollAnchor, y);
+    if (Math.abs(y - scrollAnchor) >= toolScrollThreshold) {
+      readingTools.classList.toggle('is-reading-down', !hidden);
+      scrollAnchor = y;
+    }
+  };
   const updateScrollState = () => {
-    const start = articleContent ? articleContent.offsetTop - window.innerHeight * 0.22 : 0;
-    const end = articleContent ? articleContent.offsetTop + articleContent.offsetHeight - window.innerHeight * 0.78 : document.documentElement.scrollHeight - window.innerHeight;
-    const height = Math.max(1, end - start);
-    const percent = Math.min(100, Math.max(0, (window.scrollY - start) / height * 100));
-    progressBars.forEach((progress) => { progress.style.width = `${percent}%`; });
+    if (articleContent) {
+      const bounds = articleContent.getBoundingClientRect();
+      const height = Math.max(1, bounds.height - window.innerHeight * 0.56);
+      const percent = Math.min(100, Math.max(0, (window.innerHeight * 0.22 - bounds.top) / height * 100));
+      progressBars.forEach((progress) => { progress.style.width = `${percent}%`; });
+      articleToc?.classList.toggle('is-past-article', bounds.bottom < window.innerHeight * 0.35);
+    }
     const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    updateToolVisibility(maxScroll);
     const topThreshold = Math.min(560, Math.max(64, maxScroll * 0.35));
     if (topButton) topButton.toggleAttribute('hidden', window.scrollY < topThreshold);
     if (bottomButton) {
@@ -340,16 +393,16 @@
       const hasVisibleNavigation = (topButton && !topButton.hidden) || (bottomButton && !bottomButton.hidden);
       readingNavigation.toggleAttribute('hidden', !hasVisibleNavigation);
     }
-    if (articleToc && articleContent) {
-      const pastArticle = window.scrollY > articleContent.offsetTop + articleContent.offsetHeight - window.innerHeight * 0.35;
-      articleToc.classList.toggle('is-past-article', pastArticle);
-    }
     if (readingTools && siteFooter) {
-      const footerOverlap = Math.max(0, window.scrollY + window.innerHeight - siteFooter.offsetTop);
+      const footerOverlap = Math.max(0, window.innerHeight - siteFooter.getBoundingClientRect().top);
       readingTools.style.setProperty('--footer-overlap', `${footerOverlap}px`);
     }
   };
   updateScrollState();
+  readingTools?.addEventListener('focusin', () => {
+    readingTools.classList.remove('is-reading-down');
+    scrollAnchor = window.scrollY;
+  });
   requestAnimationFrame(updateScrollState);
   window.addEventListener('load', updateScrollState, { once: true });
   window.addEventListener('resize', updateScrollState, { passive: true });

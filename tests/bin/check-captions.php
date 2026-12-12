@@ -82,6 +82,22 @@ $image->next_tag();
 quietype_test_assert( '960' === $image->get_attribute( 'width' ) && '593' === $image->get_attribute( 'height' ), 'cached dimensions should be present before Core sees a remote image' );
 $specified = '<img src="' . $source_url . '" alt="说明" width="480" height="296" loading="eager" decoding="sync" fetchpriority="low">';
 quietype_test_assert( $specified === quietype_optimize_content_images( $specified ), 'explicit size, loading, decoding and priority attributes must be preserved' );
+$lead = '<img src="' . $source_url . '" alt="说明">';
+$intro = '<p>简短的引言</p>';
+$two_images = new WP_HTML_Tag_Processor( quietype_optimize_content_images( $intro . $lead . $lead ) );
+$two_images->next_tag( 'img' );
+quietype_test_assert( null === $two_images->get_attribute( 'loading' ), 'Core should decide whether to prioritize an introductory image' );
+$two_images->next_tag( 'img' );
+quietype_test_assert( 'lazy' === $two_images->get_attribute( 'loading' ), 'a later image should load on demand' );
+foreach ( array( str_repeat( $intro, 5 ), '<p>' . str_repeat( '正文', 130 ) . '</p>', '<pre>code</pre>' ) as $prefix ) {
+	$deep = new WP_HTML_Tag_Processor( quietype_optimize_content_images( $prefix . $lead ) );
+	$deep->next_tag( 'img' );
+	quietype_test_assert( 'lazy' === $deep->get_attribute( 'loading' ), 'even the first illustration should be deferred after substantial content' );
+}
+foreach ( array( 'fetchpriority="high"', 'loading="eager"' ) as $explicit ) {
+	$explicit_image = '<img src="' . $source_url . '" ' . $explicit . '>';
+	quietype_test_assert( false === strpos( quietype_optimize_content_images( '<pre>code</pre>' . $explicit_image ), 'loading="lazy"' ), 'a late image must preserve explicit priority or loading settings' );
+}
 $partial = new WP_HTML_Tag_Processor( quietype_optimize_content_images( '<img src="' . $source_url . '" width="240" loading="lazy">' ) );
 $partial->next_tag();
 quietype_test_assert( '240' === $partial->get_attribute( 'width' ) && null === $partial->get_attribute( 'height' ), 'the theme must not invent a mismatched height for an author-sized image' );

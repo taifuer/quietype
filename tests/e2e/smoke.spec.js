@@ -111,7 +111,9 @@ test('single-author protection and content image loading remain coherent', async
   await page.goto('/quietype-reading-test/');
   const firstImage = page.locator('.article-content img').first();
   await expect(firstImage).toHaveAttribute('decoding', 'async');
-  await expect(firstImage).not.toHaveAttribute('loading', 'lazy');
+  // The first illustration follows several sections, code and a table.
+  await expect(firstImage).toHaveAttribute('loading', 'lazy');
+  await expect(firstImage).not.toHaveAttribute('fetchpriority', 'high');
   await expect(page.locator('input[name="quietype_comment_captcha_token"]')).toHaveAttribute('value', /^\d{10}\.[a-f0-9]{64}$/);
 });
 
@@ -644,9 +646,70 @@ test('reading tools stay above a visible footer on short pages', async ({ page }
   expect(toolsBox.y + toolsBox.height).toBeLessThan(footerBox.y);
 });
 
+test('the sidebar and article share the header edges at the desktop breakpoint', async ({ page }) => {
+  test.skip(page.viewportSize().width < 1280, 'Desktop resize coverage.');
+  await page.goto('/quietype-reading-test/');
+  await page.setViewportSize({ width: 1280, height: 780 });
+  const header = await page.locator('.site-header__inner').boundingBox();
+  const article = await page.locator('.article-content').boundingBox();
+  const toc = await page.locator('.article-toc').boundingBox();
+  expect(header.width).toBe(1080);
+  expect(article.x).toBe(header.x);
+  expect(article.width).toBe(800);
+  expect(toc.x - article.x - article.width).toBe(40);
+  expect(toc.x + toc.width).toBe(header.x + header.width);
+  for (const width of [1280, 1600, 1920]) {
+    await page.setViewportSize({ width, height: 780 });
+    const sidebar = await page.locator('.article-toc').boundingBox();
+    const tools = await page.locator('.reading-tools').boundingBox();
+    expect(tools.x - sidebar.x - sidebar.width).toBe(40);
+    expect(width - tools.x - tools.width).toBeGreaterThanOrEqual(22);
+  }
+  await page.setViewportSize({ width: 1279, height: 780 });
+  await expect(page.locator('.mobile-toc')).toBeVisible();
+  await expect(page.locator('.article-toc')).toBeHidden();
+  await page.setViewportSize({ width: 1024, height: 780 });
+  await expect(page.locator('.reading-tools')).toHaveCSS('right', '22px');
+});
+
+test('phone tools yield to reading and return on reversal, focus and at the footer', async ({ page }) => {
+  test.skip(page.viewportSize().width > 720, 'Mobile tools only.');
+  await page.goto('/quietype-reading-test/');
+  const tools = page.locator('.reading-tools');
+  const palette = page.locator('.reading-background__toggle');
+  await page.evaluate(() => scrollTo(0, 540));
+  await expect(tools).toHaveCSS('pointer-events', 'none');
+  await page.evaluate(() => scrollBy(0, -23));
+  await expect(tools).toHaveCSS('opacity', '0');
+  await page.evaluate(() => scrollBy(0, -1));
+  await expect(tools).toHaveCSS('opacity', '1');
+  await page.evaluate(() => scrollBy(0, 23));
+  await expect(tools).toHaveCSS('opacity', '1');
+  await page.evaluate(() => scrollBy(0, 1));
+  await expect(tools).toHaveCSS('opacity', '0');
+  await page.evaluate(() => scrollBy(0, -24));
+  await expect(tools).toHaveCSS('opacity', '1');
+  await palette.click();
+  await page.evaluate(() => scrollBy(0, 100));
+  await expect(tools).toHaveCSS('opacity', '1');
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeFocused();
+  await page.evaluate(() => document.activeElement.blur());
+  await page.evaluate(() => scrollBy(0, 100));
+  await expect(tools).toHaveCSS('opacity', '0');
+  await palette.focus();
+  await expect(tools).toHaveCSS('opacity', '1');
+  await page.evaluate(() => {
+    document.activeElement.blur();
+    scrollTo(0, document.documentElement.scrollHeight);
+  });
+  await expect(tools).toHaveCSS('opacity', '1');
+  await expect(page.locator('.top-button')).toBeVisible();
+});
+
 test('article table of contents clears the sticky header', async ({ page }) => {
   await page.goto('/quietype-reading-test/');
-  const toc = page.viewportSize().width <= 1120 ? page.locator('.mobile-toc') : page.locator('.article-toc');
+  const toc = page.viewportSize().width < 1280 ? page.locator('.mobile-toc') : page.locator('.article-toc');
   if (await toc.evaluate((element) => element instanceof HTMLDetailsElement)) {
     await toc.locator('summary').click();
   }
@@ -690,6 +753,21 @@ test('mobile actions keep search before the edge-aligned menu', async ({ page })
   await page.locator('.nav-toggle').click();
   await expect(page.locator('.site-nav')).not.toHaveClass(/open/);
   await expect(page.locator('.nav-toggle')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('.site-nav')).toBeHidden();
+  await page.locator('.nav-toggle').press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.site-nav a').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.nav-toggle')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.site-nav :focus')).toHaveCount(0);
+  await page.locator('.search-toggle--mobile').click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.search-toggle--mobile')).toBeFocused();
+  await page.locator('.nav-toggle').click();
+  await page.setViewportSize({ width: 820, height: 460 });
+  await expect(page.locator('html')).not.toHaveClass(/nav-open/);
+  await expect(page.locator('.site-nav')).not.toHaveAttribute('inert');
 });
 
 test('mobile menu keeps the sticky header visible after scrolling', async ({ page }) => {

@@ -15,7 +15,7 @@ $description = wp_strip_all_tags( get_post_field( 'post_excerpt', get_the_ID() )
 	<?php if ( $data['image_url'] ) : ?>
 		<a class="project-preview" href="<?php echo esc_url( $data['image_url'] ); ?>" data-pswp-src="<?php echo esc_url( $data['image_url'] ); ?>" data-pswp-width="<?php echo esc_attr( $data['image_width'] ); ?>" data-pswp-height="<?php echo esc_attr( $data['image_height'] ); ?>" data-photo-title="<?php echo esc_attr( $title ); ?>" data-preview-title="<?php echo esc_attr( $title ); ?>" aria-label="<?php echo esc_attr( $title . '，查看截图' ); ?>">
 			<?php if ( ! $data['is_external'] && $data['attachment_id'] ) : ?>
-				<?php echo wp_get_attachment_image( $data['attachment_id'], 'large', false, array( 'alt' => $title . ' 项目截图', 'loading' => 'lazy', 'decoding' => 'async', 'sizes' => '(max-width: 760px) calc(100vw - 36px), (max-width: 1008px) calc((100vw - 76px) / 2), 466px' ) ); ?>
+				<?php echo wp_get_attachment_image( $data['attachment_id'], 'large', false, array( 'alt' => $title . ' 项目截图', 'loading' => 'lazy', 'decoding' => 'async', 'sizes' => '(max-width: 760px) calc(100vw - 36px), (max-width: 1128px) calc((100vw - 76px) / 2), 526px' ) ); ?>
 			<?php else : ?>
 				<img src="<?php echo esc_url( $data['thumbnail_url'] ); ?>" alt="<?php echo esc_attr( $title . ' 项目截图' ); ?>" loading="lazy" decoding="async">
 			<?php endif; ?>
