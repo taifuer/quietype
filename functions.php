@@ -303,6 +303,18 @@ function quietype_post_views( $post_id = null ) {
 	return number_format_i18n( max( 0, (int) get_post_meta( $post_id, 'views', true ) ) );
 }
 
+/** Link to an existing discussion using the same count as comments.php. */
+function quietype_post_comments_link() {
+	$count = (int) get_comments_number();
+	if ( $count < 1 || post_password_required() ) {
+		return;
+	}
+	$url = is_single( get_the_ID() ) ? '#comments' : get_comments_link();
+	?>
+	<span class="post-comments"><a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $count ); ?> 条评论</a></span>
+	<?php
+}
+
 /** Return published article, view, and approved-comment totals for archives. */
 function quietype_archive_stats() {
 	global $wpdb;

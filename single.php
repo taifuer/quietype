@@ -18,7 +18,8 @@ $long_title = mb_strlen( wp_strip_all_tags( get_post()->post_title ) ) > 20;
 			<div class="article-meta__group article-meta__stats">
 				<span><?php echo esc_html( number_format_i18n( $stats['characters'] ) ); ?> 字</span>
 				<span>约 <?php echo esc_html( $stats['minutes'] ); ?> 分钟</span>
-				<span><span data-quietype-view-count><?php echo esc_html( quietype_post_views() ); ?></span> 次浏览</span>
+				<span class="article-meta__views"><span data-quietype-view-count><?php echo esc_html( quietype_post_views() ); ?></span> 次浏览</span>
+				<?php quietype_post_comments_link(); ?>
 			</div>
 		</div>
 	</header>

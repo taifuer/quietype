@@ -6,6 +6,7 @@
 			<time class="post-row__date" datetime="<?php echo esc_attr( get_the_date( DATE_W3C ) ); ?>"><?php echo esc_html( get_the_date( 'Y-m-d' ) ); ?></time>
 			<div class="post-row__terms"><?php echo wp_kses_post( quietype_post_terms( get_the_ID(), 3 ) ); ?></div>
 			<span class="post-row__views"><?php echo esc_html( quietype_post_views() ); ?> 次浏览</span>
+			<?php quietype_post_comments_link(); ?>
 		</div>
 	</div>
 </article>

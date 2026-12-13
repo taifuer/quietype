@@ -93,6 +93,47 @@ test('the retired article archive slug redirects only to the configured archive 
   expect(legacy.headers().location).toMatch(/\/archive\/$/);
 });
 
+test('only posts with a discussion link to the visible comment heading', async ({ page }) => {
+  const mobile = page.viewportSize().width <= 720;
+  await page.route('**/wp-admin/admin-ajax.php', route => route.abort());
+  await page.goto('/');
+  const link = page.locator('.post-row .post-comments a');
+  await expect(link).toHaveCount(1);
+  await expect(link).toHaveText('1 条评论');
+  await expect(link).toHaveAttribute('href', /quietype-reading-test\/#comments$/);
+  if (mobile) {
+    await expect(link).toBeHidden();
+  } else {
+    await link.click();
+    await expect(page.locator('#comments .comments-title')).toBeInViewport();
+  }
+
+  await page.goto('/quiet-writing-1/');
+  await expect(page.locator('.article-meta .post-comments')).toHaveCount(0);
+  await page.goto('/quietype-reading-test/');
+  const comments = page.locator('.article-meta .post-comments a');
+  await expect(comments).toHaveText(await page.locator('#comments .comments-title').innerText());
+  await comments.click();
+  await expect(page).toHaveURL(/#comments$/);
+  await expect(page.locator('#comments .comments-title')).toBeInViewport();
+  expect(await page.locator('#comments .comments-title').evaluate(el =>
+    el.getBoundingClientRect().top >= document.querySelector('.site-header').getBoundingClientRect().bottom
+  )).toBe(true);
+});
+
+test('crowded mobile stats keep the comment link in line and restore views when space returns', async ({ page }) => {
+  await page.route('**/wp-admin/admin-ajax.php', route => route.abort());
+  await page.goto('/quietype-reading-test/');
+  const stats = page.locator('.article-meta__stats');
+  await stats.locator('[data-quietype-view-count]').evaluate(el => { el.textContent = '123,456,789,012'; });
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(stats.locator('.article-meta__views')).toBeHidden();
+  await expect(stats.locator('.post-comments a')).toBeVisible();
+  expect(await stats.evaluate(row => row.firstElementChild.offsetTop === row.lastElementChild.offsetTop)).toBe(true);
+  await page.setViewportSize({ width: 414, height: 800 });
+  await expect(stats.locator('.article-meta__views')).toBeVisible();
+});
+
 test('privacy footer link is opt-in and configured article license stays discoverable', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('.footer-privacy')).toHaveCount(0);

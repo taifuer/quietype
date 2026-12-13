@@ -25,6 +25,21 @@
   });
 
   const viewCount = document.querySelector('[data-quietype-view-count]');
+  const stats = viewCount?.closest('.article-meta__stats');
+  const discussion = stats?.querySelector('.post-comments');
+  // Use the actual line break: digit counts and system font widths vary.
+  const fitStats = () => {
+    if (!discussion) return;
+    stats.classList.remove('is-compact');
+    if (mobile.matches && discussion.offsetTop > stats.firstElementChild.offsetTop) {
+      stats.classList.add('is-compact');
+    }
+  };
+  if (discussion) {
+    fitStats();
+    if ('ResizeObserver' in window) new ResizeObserver(fitStats).observe(stats);
+    else window.addEventListener('resize', fitStats, { passive: true });
+  }
   const viewConfig = window.quietypeViewConfig;
   if (viewCount && viewConfig?.endpoint && viewConfig?.postId && viewConfig?.token) {
     const storageKey = `quietype-viewed-${viewConfig.postId}`;
@@ -53,6 +68,7 @@
       .then((payload) => {
         if (!payload?.success || !payload.data?.formatted) return;
         viewCount.textContent = payload.data.formatted;
+        fitStats();
         if (shouldIncrement) {
           try { localStorage.setItem(storageKey, String(Date.now())); } catch (error) {}
         }
