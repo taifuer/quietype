@@ -19,6 +19,26 @@ test('saved Markdown renders code, formulas, figures and diagrams without Editor
   await page.locator('.mermaid-figure').scrollIntoViewIfNeeded();
   await expect(page.locator('.mermaid-figure')).toHaveAttribute('data-state', 'ready', { timeout: 15000 });
   await expect(page.locator('.mermaid-figure svg')).toHaveCount(1);
+  const url = page.url();
+  await page.locator('.mermaid-expand').click();
+  const chart = page.locator('.diagram-dialog svg');
+  await expect(chart).toBeVisible();
+  const width = await chart.evaluate(svg => svg.clientWidth);
+  await page.locator('[data-zoom="in"]').click();
+  await expect.poll(() => chart.evaluate(svg => svg.clientWidth)).toBeGreaterThan(width);
+  if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
+    const cdp = await page.context().newCDPSession(page);
+    const points = distance => [1, -1].map((sign, id) => ({ id, x: 190 + sign * distance, y: 350 }));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(35) });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(70) });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(() => chart.evaluate(svg => svg.clientWidth)).toBeGreaterThan(width * 1.5);
+    expect(await page.evaluate(() => visualViewport.scale)).toBe(1);
+  }
+  await page.goBack();
+  await expect(page.locator('.diagram-dialog')).not.toBeVisible();
+  await expect(page.locator('.mermaid-figure svg')).toBeVisible();
+  expect(page.url()).toBe(url);
   await expect(page.locator('.footnote-ref')).toHaveAttribute('href', '#fn-note');
   await expect(page.locator('#fn-note')).toBeAttached();
   expect(await page.locator('script[src*="wp-editormd"], link[href*="wp-editormd"]').count()).toBe(0);

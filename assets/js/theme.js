@@ -327,6 +327,7 @@
     actions.append(button);
   });
 
+  document.querySelector('.article-content')?.addEventListener('quietype:preview', enhanceCodeBlocks);
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => window.setTimeout(enhanceCodeBlocks));
   } else {

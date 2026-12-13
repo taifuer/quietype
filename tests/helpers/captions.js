@@ -49,6 +49,18 @@ module.exports = function captionTests() {
     expect(errors).toEqual([]);
   });
 
+  test('a failed image can be retried without changing the URL or its caption', async ({ page }) => {
+    await page.route('**/captions/lead.jpg', route => route.abort(), { times: 1 });
+    await page.goto(articleURL);
+    const lead = page.locator(imageSelector).first();
+    const original = await lead.getAttribute('src');
+    await page.locator('.article-image-retry').click();
+    await expect.poll(() => lead.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    await expect(lead).toHaveAttribute('src', original);
+    await expect(page.locator('.article-image-retry')).toHaveCount(0);
+    await expect(page.locator('figcaption').first()).toContainText('山野之间');
+  });
+
   test('offscreen article images defer requests and load normally on approach', async ({ page }) => {
     const requests = [];
     page.on('request', request => { if (request.url().includes('/captions/')) requests.push(request.url()); });
@@ -133,10 +145,13 @@ module.exports = function captionTests() {
     }
     const wide = page.locator('#caption-wide-table').locator('..');
     await wide.scrollIntoViewIfNeeded();
-    await expect(wide).toHaveClass('article-table');
+    await expect(wide).toHaveClass('article-table can-scroll-right');
     await expect(wide).toHaveAttribute('tabindex', '0');
     await wide.evaluate(element => { element.scrollLeft = 100; });
     expect(await wide.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+    await expect(wide).toHaveClass(/can-scroll-left/);
+    await wide.evaluate(element => { element.scrollLeft = element.scrollWidth; });
+    await expect(wide).toHaveClass('article-table can-scroll-left');
   });
 
   test('captioned article has no serious accessibility violations', async ({ page }) => {

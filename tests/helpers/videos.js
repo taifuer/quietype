@@ -65,7 +65,12 @@ function videoTests() {
     await expect(page.locator('video.quietype-video')).toHaveCount(2);
     const videos = page.locator('.article-content video');
     for (const video of await videos.all()) {
-      await expect(video).toHaveAttribute('controls', '');
+      if (await video.evaluate(el => el.classList.contains('quietype-video'))) {
+        await expect(video).not.toHaveAttribute('controls', '');
+        await expect(video.locator('..').locator('.article-play')).toBeVisible();
+      } else {
+        await expect(video).toHaveAttribute('controls', '');
+      }
       await expect(video).toHaveAttribute('preload', 'none');
       expect(await video.evaluate(element => {
         const rect = element.getBoundingClientRect();
@@ -84,13 +89,28 @@ function videoTests() {
     await page.goto('/quietype-video-test/');
     const video = page.locator('video.quietype-video').first();
     await video.scrollIntoViewIfNeeded();
-    await video.evaluate(async element => { element.muted = true; await element.play(); });
+    await page.locator('.article-play').first().click({ position: { x: 30, y: 20 } });
     await expect.poll(() => video.evaluate(element => element.currentTime)).toBeGreaterThan(0.1);
+    await expect(video).toHaveAttribute('controls', '');
+    await expect(page.locator('.article-play').first()).toBeHidden();
     await video.evaluate(element => element.pause());
     expect(await video.evaluate(element => element.paused)).toBe(true);
     const sizes = await video.evaluate(element => ({ width: element.clientWidth, height: element.clientHeight, ratio: element.videoWidth / element.videoHeight }));
     expect(sizes.width / sizes.height).toBeCloseTo(sizes.ratio, 1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  });
+
+  test('a failed video can be opened separately or retried in place', async ({ page }) => {
+    const unavailable = route => route.fulfill({ status: 404, body: '' });
+    await page.route('**/plain.webm', unavailable);
+    await page.goto('/quietype-video-test/');
+    const player = page.locator('.article-player').nth(1);
+    await player.getByRole('button', { name: /播放/ }).click();
+    await expect(player.getByText('打开原视频')).toBeVisible();
+    await expect(player.getByText('打开原视频')).toHaveAttribute('href', /plain.webm$/);
+    await page.unroute('**/plain.webm', unavailable);
+    await player.getByText('重试').click();
+    await expect.poll(() => player.locator('video').evaluate(v => v.currentTime)).toBeGreaterThan(0);
   });
 
   test('native controls remain usable when page JavaScript is disabled', async ({ browser }, testInfo) => {
@@ -101,6 +121,7 @@ function videoTests() {
       await page.goto('/quietype-video-test/');
       const video = page.locator('video.quietype-video').first();
       await expect(video).toBeVisible();
+      await expect(video).toHaveAttribute('controls', '');
       await video.evaluate(async element => { element.muted = true; await element.play(); });
       await expect.poll(() => video.evaluate(element => element.currentTime)).toBeGreaterThan(0.1);
     } finally {

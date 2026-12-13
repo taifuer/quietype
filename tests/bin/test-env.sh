@@ -19,16 +19,16 @@ case "${1:-}" in
     exit 1
     ;;
   seed)
-    "${compose[@]}" exec -T wordpress php /var/www/html/wp-content/themes/quietype/tests/bin/seed-wordpress.php
+    "${compose[@]}" exec -T -u www-data wordpress php /var/www/html/wp-content/themes/quietype/tests/bin/seed-wordpress.php
     ;;
   check)
-    "${compose[@]}" exec -T wordpress php /var/www/html/wp-content/themes/quietype/tests/bin/check-wordpress.php
+    "${compose[@]}" exec -T -u www-data wordpress php /var/www/html/wp-content/themes/quietype/tests/bin/check-wordpress.php
     ;;
   markdown)
     # Deactivation does not unregister callbacks in the current PHP request.
     # Seed in a fresh process, so switching back from the plugin is repeatable.
-    "${compose[@]}" exec -T wordpress php /var/www/html/wp-content/themes/quietype/tests/bin/seed-markdown.php deactivate
-    "${compose[@]}" exec -T wordpress php /var/www/html/wp-content/themes/quietype/tests/bin/seed-markdown.php
+    "${compose[@]}" exec -T -u www-data wordpress php /var/www/html/wp-content/themes/quietype/tests/bin/seed-markdown.php deactivate
+    "${compose[@]}" exec -T -u www-data wordpress php /var/www/html/wp-content/themes/quietype/tests/bin/seed-markdown.php
     ;;
   stop)
     "${compose[@]}" down --volumes --remove-orphans

@@ -125,11 +125,13 @@ function quietype_render_captions( $content ) {
 	$picture = '<picture\b' . $attrs . '>\s*(?:<source\b' . $attrs . '>\s*)*' . $image . '\s*</picture>';
 	$media = '(?:' . $image . '|' . $picture . ')';
 	$media = '(?:<a\b' . $attrs . '>\s*' . $media . '\s*</a>|' . $media . ')';
+	$video = '<video class="quietype-video"' . $attrs . '>(?:(?!</?video\b).)*</video>';
+	$media = '(?:' . $media . '|' . $video . ')';
 	$pattern = '~<!--.*?-->(*SKIP)(*F)'
 		. '|<(?P<protected>pre|code|script|style|textarea|figure|svg|math|noscript)\b' . $attrs . '>.*?</(?P=protected)\s*>(*SKIP)(*F)'
 		. '|<div\b(?=[^>]*\bclass=["\'][^"\']*\bwp-caption\b)' . $attrs . '>.*?</div\s*>(*SKIP)(*F)'
 		. '|(?:(?:(?P<image><p\b' . $attrs . '>\s*' . $media . '\s*</p>)'
-		. '|(?P<table>(?P<table_open><table\b' . $attrs . '>)(?:(?!</table\b).)*</table>))'
+		. '|(?P<video>' . $video . ')|(?P<table>(?P<table_open><table\b' . $attrs . '>)(?:(?!</table\b).)*</table>))'
 		. '\s*<p\b' . $attrs . '>\s*'
 		// A Markdown soft/hard line break can keep image and caption in one p.
 		. '|(?P<adjacent_image><p\b' . $attrs . '>\s*' . $media . ')[\t ]*(?:\r?\n|<br\b' . $attrs . '>)[\t\r\n ]*)'
@@ -153,6 +155,9 @@ function quietype_render_captions( $content ) {
 			if ( '' === trim( wp_strip_all_tags( $caption ) ) ) {
 				return $match[0];
 			}
+			if ( ! empty( $match['video'] ) ) {
+				return '<figure class="article-figure">' . $match['video'] . '<figcaption>' . $caption . '</figcaption></figure>';
+			}
 			if ( ! empty( $match['image'] ) ) {
 				return '<figure class="article-figure">' . $match['image'] . '<figcaption>' . $caption . '</figcaption></figure>';
 			}
@@ -169,7 +174,8 @@ function quietype_render_captions( $content ) {
 	);
 	return null === $rendered ? $content : $rendered;
 }
-add_filter( 'the_content', 'quietype_render_captions', 11 );
+// Wait for the portable video shortcode, which runs at priority 11.
+add_filter( 'the_content', 'quietype_render_captions', 12 );
 
 /** Normalize technical reading markup without changing the stored article. */
 function quietype_prepare_reading_content( $content ) {

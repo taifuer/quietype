@@ -62,6 +62,9 @@ function quietype_assets() {
 	wp_enqueue_script( 'quietype', get_template_directory_uri() . '/assets/js/theme.js', array(), quietype_asset_version( 'assets/js/theme.js' ), true );
 	wp_register_script( 'quietype-reading', get_template_directory_uri() . '/assets/js/reading.js', array( 'quietype' ), quietype_asset_version( 'assets/js/reading.js' ), true );
 	$entry = is_singular( array( 'post', 'page' ) ) ? get_queried_object() : null;
+	if ( $entry instanceof WP_Post && ( $features['images'] || preg_match( '/\[video\b|<table\b/i', $entry->post_content ) ) ) {
+		wp_enqueue_script( 'quietype-media', get_template_directory_uri() . '/assets/js/article-media.js', array(), quietype_asset_version( 'assets/js/article-media.js' ), true );
+	}
 	if ( $entry instanceof WP_Post && preg_match( '/<h[23]\b|<table\b/i', $entry->post_content ) ) {
 		wp_enqueue_script( 'quietype-reading' );
 	}

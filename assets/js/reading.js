@@ -15,16 +15,6 @@
   let trigger;
   let dialog;
 
-  article.querySelectorAll('.article-table').forEach((table) => {
-    const updateTable = () => {
-      const overflow = table.scrollWidth > table.clientWidth + 1;
-      table.tabIndex = overflow ? 0 : -1;
-      table.setAttribute('aria-label', overflow ? '数据表格，可横向滚动' : '数据表格');
-    };
-    updateTable();
-    if ('ResizeObserver' in window) new ResizeObserver(updateTable).observe(table);
-  });
-
   const revealIn = (container, item) => {
     if (!container || !item || container.clientHeight === 0) return;
     const bounds = container.getBoundingClientRect();

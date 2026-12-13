@@ -33,7 +33,11 @@ function quietype_native_video( $attributes ) {
 		return '<span class="article-video-error">视频地址无效，请填写 MP4、WebM 或 OGV 文件链接。</span>';
 	}
 	$title = isset( $attributes['title'] ) && is_string( $attributes['title'] ) ? sanitize_text_field( $attributes['title'] ) : '';
-	$html = '<video class="quietype-video" controls playsinline preload="none" aria-label="' . esc_attr( $title ?: '视频播放' ) . '"';
+	$html = '<video class="quietype-video" controls playsinline preload="none" loading="lazy" aria-label="' . esc_attr( $title ?: '视频播放' ) . '"';
+	$duration = $attributes['duration'] ?? '';
+	if ( is_string( $duration ) && preg_match( '/^(?:\d{1,3}:)?[0-5]?\d:[0-5]\d$/D', $duration ) ) {
+		$html .= ' data-duration="' . esc_attr( $duration ) . '"';
+	}
 	$poster = quietype_video_url( $attributes['poster'] ?? '' );
 	if ( $poster ) {
 		$html .= ' poster="' . esc_url( $poster ) . '"';
